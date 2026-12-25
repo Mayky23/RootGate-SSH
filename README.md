@@ -3,7 +3,7 @@
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Bash](https://img.shields.io/badge/Bash-script-121011?logo=gnubash&logoColor=white)
 ![Platform](https://img.shields.io/badge/Debian%2FUbuntu-supported-A80030?logo=debian&logoColor=white)
-![Version](https://img.shields.io/badge/version-1.0.0-blue)
+![Version](https://img.shields.io/badge/version-1.1-blue)
 
 > Habilita el acceso **SSH como root por contraseña** en Debian/Ubuntu con un solo comando, sin interacción manual.
 
@@ -15,12 +15,13 @@
 
 El script automatiza todo el proceso:
 
-- Actualiza el sistema (`apt update && apt upgrade`).
+- Actualiza el sistema (se puede omitir con `--sin-actualizar`).
 - Instala OpenSSH Server si no está presente.
-- Habilita y arranca el servicio SSH.
-- Configura `sshd_config` para permitir el login de root por contraseña.
-- Crea una copia de seguridad del archivo de configuración antes de modificarlo.
-- Reinicia el servicio SSH.
+- Permite el login de root por contraseña, también en servidores cloud donde `50-cloud-init.conf` lo desactiva.
+- Valida la configuración con `sshd -t` **antes** de aplicarla y guarda una copia de la anterior.
+- Reinicia SSH y comprueba que el cambio tiene efecto de verdad.
+- Avisa si root no tiene contraseña.
+- Se puede deshacer con `--revertir`.
 
 ---
 
@@ -39,7 +40,15 @@ chmod +x root_ssh.sh
 sudo ./root_ssh.sh
 ```
 
-El script crea un respaldo del `sshd_config` original en `/etc/ssh/sshd_config.bak.<timestamp>` por si necesitas revertir los cambios.
+| Opción | Qué hace |
+| --- | --- |
+| *(ninguna)* | Actualiza el sistema, instala SSH si falta y habilita root por contraseña |
+| `--sin-actualizar` | Lo mismo, sin `apt upgrade` |
+| `--revertir` | Deshace el cambio y deja SSH como estaba |
+| `--estado` | Muestra la configuración que SSH aplica ahora a root |
+| `--help` | Muestra la ayuda |
+
+El script solo añade un bloque marcado al principio de `/etc/ssh/sshd_config`, y antes guarda una copia en `/etc/ssh/sshd_config.bak.<fecha>`.
 
 ---
 
@@ -52,7 +61,8 @@ Recomendaciones:
 
 - Úsalo solo en **entornos controlados**: laboratorios o máquinas temporales.
 - Protege el servidor con un firewall.
-- Cambia la contraseña de root inmediatamente.
+- Usa una contraseña de root larga y única.
+- Deshazlo con `sudo ./root_ssh.sh --revertir` en cuanto termines.
 - En producción, usa **autenticación por clave SSH** en lugar de contraseña.
 
 > [!IMPORTANT]
@@ -67,11 +77,23 @@ Recomendaciones:
 
 ```
 RootGate-SSH/
-├── root_ssh.sh     # Script principal de automatización
+├── root_ssh.sh     # Script principal
+├── tests/          # Pruebas (bats)
 ├── README.md
 ├── CHANGELOG.md
 └── LICENSE
 ```
+
+---
+
+## Pruebas
+
+```bash
+sudo apt install bats
+sudo bats tests/
+```
+
+Usan el `sshd` real para leer una configuración temporal. No modifican la del equipo.
 
 ---
 
